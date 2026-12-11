@@ -27,7 +27,10 @@ export class FakeClient implements LLMClient {
     this.seen.push(JSON.parse(JSON.stringify(params.messages)) as ChatMessage[]);
     const step = this.script.shift();
     if (typeof step === "string") {
-      return { choices: [{ message: { role: "assistant", content: step } }], usage: { prompt_tokens: this.pt } };
+      return {
+        choices: [{ message: { role: "assistant", content: step } }],
+        usage: { prompt_tokens: this.pt },
+      };
     }
     return {
       choices: [{ message: { role: "assistant", content: null, tool_calls: step ?? [] } }],

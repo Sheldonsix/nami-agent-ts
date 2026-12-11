@@ -2,7 +2,10 @@
 import type { Channel, IncomingMessage } from "./types.js";
 
 export const MAX_LEN = 4000;
-interface TelegramUpdate { update_id: number; message?: { text?: string; chat: { id: number; type: string }; from: { id: number } }; }
+interface TelegramUpdate {
+  update_id: number;
+  message?: { text?: string; chat: { id: number; type: string }; from: { id: number } };
+}
 
 export class Telegram implements Channel {
   private base: string;
@@ -28,18 +31,26 @@ export class Telegram implements Channel {
   }
 
   async fetch(timeout?: number): Promise<IncomingMessage[]> {
-    const updates = await this.call<TelegramUpdate[]>("getUpdates", { offset: this.offset, timeout: timeout ?? this.timeout });
+    const updates = await this.call<TelegramUpdate[]>("getUpdates", {
+      offset: this.offset,
+      timeout: timeout ?? this.timeout,
+    });
     const out: IncomingMessage[] = [];
     for (const u of updates) {
       this.offset = u.update_id + 1;
       const m = u.message;
-      if (m && typeof m.text === "string" && m.chat.type === "private") out.push([m.chat.id, m.from.id, m.text]);
+      if (m && typeof m.text === "string" && m.chat.type === "private")
+        out.push([m.chat.id, m.from.id, m.text]);
     }
     return out;
   }
 
   async poll(timeout?: number): Promise<IncomingMessage[]> {
-    if (this.pending.length > 0) { const out = this.pending; this.pending = []; return out; }
+    if (this.pending.length > 0) {
+      const out = this.pending;
+      this.pending = [];
+      return out;
+    }
     return this.fetch(timeout);
   }
 

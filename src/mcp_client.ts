@@ -11,14 +11,27 @@ import type { LogFn } from "./types.js";
 
 export const PROTOCOL_VERSION = "2025-11-25";
 export const TIMEOUT_MS = 30_000;
-export function getConfigFile(): string { return path.join(getStateDir(), "mcp.json"); }
-
-export class MCPError extends Error {
-  constructor(message: string) { super(message); this.name = "MCPError"; }
+export function getConfigFile(): string {
+  return path.join(getStateDir(), "mcp.json");
 }
 
-export interface MCPToolSpec { name: string; description?: string; inputSchema?: Record<string, unknown>; }
-interface JsonRpcResponse { id?: number; result?: unknown; error?: { code?: number; message?: string }; }
+export class MCPError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "MCPError";
+  }
+}
+
+export interface MCPToolSpec {
+  name: string;
+  description?: string;
+  inputSchema?: Record<string, unknown>;
+}
+interface JsonRpcResponse {
+  id?: number;
+  result?: unknown;
+  error?: { code?: number; message?: string };
+}
 
 export class MCPServer {
   name: string;
@@ -32,7 +45,10 @@ export class MCPServer {
 
   constructor(name: string, command: string, args: string[] = [], env?: Record<string, string>) {
     this.name = name;
-    this.proc = spawn(command, args, { stdio: ["pipe", "pipe", "ignore"], env: { ...process.env, ...(env ?? {}) } });
+    this.proc = spawn(command, args, {
+      stdio: ["pipe", "pipe", "ignore"],
+      env: { ...process.env, ...(env ?? {}) },
+    });
     this.proc.on("error", (err) => {
       this.spawnError = new MCPError(`MCP 服务器 ${this.name} 启动失败：${err.message}`);
       this.closed = true;
@@ -40,7 +56,9 @@ export class MCPServer {
     });
     this.proc.on("exit", () => {
       this.closed = true;
-      this.rejectAllWaiters(this.spawnError ?? new MCPError(`MCP 服务器 ${this.name} 没有响应或已退出`));
+      this.rejectAllWaiters(
+        this.spawnError ?? new MCPError(`MCP 服务器 ${this.name} 没有响应或已退出`),
+      );
     });
     const rl = readline.createInterface({ input: this.proc.stdout });
     rl.on("line", (line) => {
@@ -50,11 +68,15 @@ export class MCPServer {
     });
     rl.on("close", () => {
       this.closed = true;
-      this.rejectAllWaiters(this.spawnError ?? new MCPError(`MCP 服务器 ${this.name} 没有响应或已退出`));
+      this.rejectAllWaiters(
+        this.spawnError ?? new MCPError(`MCP 服务器 ${this.name} 没有响应或已退出`),
+      );
     });
   }
 
-  private rejectAllWaiters(err: Error): void { while (this.waiters.length > 0) this.waiters.shift()?.reject(err); }
+  private rejectAllWaiters(err: Error): void {
+    while (this.waiters.length > 0) this.waiters.shift()?.reject(err);
+  }
   private send(msg: Record<string, unknown>): void {
     if (this.spawnError) throw this.spawnError;
     this.proc.stdin.write(JSON.stringify(msg) + "\n", "utf8");
@@ -62,7 +84,10 @@ export class MCPServer {
 
   private readLine(): Promise<string> {
     if (this.lineQueue.length > 0) return Promise.resolve(this.lineQueue.shift()!);
-    if (this.closed) return Promise.reject(this.spawnError ?? new MCPError(`MCP 服务器 ${this.name} 没有响应或已退出`));
+    if (this.closed)
+      return Promise.reject(
+        this.spawnError ?? new MCPError(`MCP 服务器 ${this.name} 没有响应或已退出`),
+      );
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         const idx = this.waiters.indexOf(entry);
@@ -70,8 +95,14 @@ export class MCPServer {
         reject(new MCPError(`MCP 服务器 ${this.name} 没有响应或已退出`));
       }, TIMEOUT_MS);
       const entry = {
-        resolve: (line: string) => { clearTimeout(timer); resolve(line); },
-        reject: (err: Error) => { clearTimeout(timer); reject(err); },
+        resolve: (line: string) => {
+          clearTimeout(timer);
+          resolve(line);
+        },
+        reject: (err: Error) => {
+          clearTimeout(timer);
+          reject(err);
+        },
       };
       this.waiters.push(entry);
     });
@@ -79,11 +110,17 @@ export class MCPServer {
 
   private withLock<T>(fn: () => Promise<T>): Promise<T> {
     const run = this.mutex.then(fn, fn);
-    this.mutex = run.then(() => undefined, () => undefined);
+    this.mutex = run.then(
+      () => undefined,
+      () => undefined,
+    );
     return run;
   }
 
-  request<T = Record<string, unknown>>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  request<T = Record<string, unknown>>(
+    method: string,
+    params: Record<string, unknown> = {},
+  ): Promise<T> {
     return this.withLock(async () => {
       this.nextId += 1;
       const rid = this.nextId;
@@ -99,7 +136,9 @@ export class MCPServer {
   }
 
   notify(method: string, params: Record<string, unknown> = {}): Promise<void> {
-    return this.withLock(async () => { this.send({ jsonrpc: "2.0", method, params }); });
+    return this.withLock(async () => {
+      this.send({ jsonrpc: "2.0", method, params });
+    });
   }
 
   async initialize(): Promise<Record<string, unknown>> {
@@ -116,7 +155,10 @@ export class MCPServer {
     const tools: MCPToolSpec[] = [];
     let cursor: string | undefined;
     while (true) {
-      const result = await this.request<{ tools?: MCPToolSpec[]; nextCursor?: string }>("tools/list", cursor ? { cursor } : {});
+      const result = await this.request<{ tools?: MCPToolSpec[]; nextCursor?: string }>(
+        "tools/list",
+        cursor ? { cursor } : {},
+      );
       if (result.tools) tools.push(...result.tools);
       cursor = result.nextCursor;
       if (!cursor) return tools;
@@ -124,7 +166,10 @@ export class MCPServer {
   }
 
   async callTool(tool: string, argumentsObj: Record<string, unknown>): Promise<string> {
-    const result = await this.request<{ content?: Array<{ type?: string; text?: string }>; isError?: boolean }>("tools/call", { name: tool, arguments: argumentsObj });
+    const result = await this.request<{
+      content?: Array<{ type?: string; text?: string }>;
+      isError?: boolean;
+    }>("tools/call", { name: tool, arguments: argumentsObj });
     const parts: string[] = [];
     for (const block of result.content ?? []) {
       if (block.type === "text") parts.push(block.text ?? "");
@@ -139,22 +184,40 @@ export class MCPServer {
     try {
       this.proc.stdin.end();
       await new Promise<void>((resolve) => {
-        const t = setTimeout(() => { this.proc.kill(); resolve(); }, 3000);
-        this.proc.once("exit", () => { clearTimeout(t); resolve(); });
+        const t = setTimeout(() => {
+          this.proc.kill();
+          resolve();
+        }, 3000);
+        this.proc.once("exit", () => {
+          clearTimeout(t);
+          resolve();
+        });
       });
-    } catch { this.proc.kill(); }
+    } catch {
+      this.proc.kill();
+    }
   }
 }
 
 export const SERVERS: Record<string, MCPServer> = {};
 
-export async function registerServer(server: MCPServer, safe: Iterable<string> = []): Promise<void> {
+export async function registerServer(
+  server: MCPServer,
+  safe: Iterable<string> = [],
+): Promise<void> {
   const safeSet = new Set(safe);
   for (const t of await server.listTools()) {
     const full = `mcp__${server.name}__${t.name}`;
     const desc = (t.description ?? "").slice(0, 1000);
     TOOLS[full] = {
-      schema: { type: "function", function: { name: full, description: `[MCP:${server.name}] ${desc}`, parameters: t.inputSchema ?? { type: "object", properties: {} } } },
+      schema: {
+        type: "function",
+        function: {
+          name: full,
+          description: `[MCP:${server.name}] ${desc}`,
+          parameters: t.inputSchema ?? { type: "object", properties: {} },
+        },
+      },
       func: (args) => server.callTool(t.name, args),
     };
     if (safeSet.has(t.name)) TOOL_RISK[full] = Risk.SAFE;
@@ -162,7 +225,12 @@ export async function registerServer(server: MCPServer, safe: Iterable<string> =
   SERVERS[server.name] = server;
 }
 
-interface MCPConfig { servers?: Record<string, { command: string; args?: string[]; env?: Record<string, string>; safe_tools?: string[] }>; }
+interface MCPConfig {
+  servers?: Record<
+    string,
+    { command: string; args?: string[]; env?: Record<string, string>; safe_tools?: string[] }
+  >;
+}
 
 export async function loadServers(configFile?: string, log: LogFn = console.log): Promise<void> {
   const file = configFile ?? getConfigFile();

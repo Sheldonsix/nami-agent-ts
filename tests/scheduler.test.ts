@@ -38,7 +38,10 @@ describe("scheduler", () => {
     const pm = new PermissionManager(scheduler.makeTaskAsk({ allow: ["fetch_url"] }));
     assert.equal((await pm.check("fetch_url", { url: "https://x" })).allowed, true);
     assert.equal((await pm.check("run_shell", { command: "ls" })).allowed, false);
-    assert.equal((await pm.check("schedule_task", { spec: "every 5m", prompt: "x" })).allowed, false);
+    assert.equal(
+      (await pm.check("schedule_task", { spec: "every 5m", prompt: "x" })).allowed,
+      false,
+    );
     assert.equal((await pm.check("read_file", { path: "a.txt" })).allowed, true);
   });
   it("heartbeat stays silent on HEARTBEAT_OK", async () => {
@@ -60,7 +63,9 @@ describe("scheduler", () => {
     assert.ok(scheduler.scheduleTask("every 1h", "x").startsWith("Error"));
     scheduler.CURRENT_CHAT.chatId = 5;
     try {
-      assert.ok(scheduler.scheduleTask("daily 09:00", "早报", "task", "fetch_url").includes("已创建任务"));
+      assert.ok(
+        scheduler.scheduleTask("daily 09:00", "早报", "task", "fetch_url").includes("已创建任务"),
+      );
       assert.ok(scheduler.listTasks().includes("早报"));
       assert.ok(scheduler.scheduleTask("every 1h", "x", "task", "run_shell").startsWith("Error"));
     } finally {

@@ -50,7 +50,9 @@ export function remember(action: string, text = "", old = ""): string {
     entries.push(normalized);
   } else if (action === "replace" || action === "remove") {
     const hits: number[] = [];
-    entries.forEach((e, i) => { if (old && e.includes(old)) hits.push(i); });
+    entries.forEach((e, i) => {
+      if (old && e.includes(old)) hits.push(i);
+    });
     if (hits.length !== 1) return `Error: old 必须恰好匹配一条记忆，现在匹配了 ${hits.length} 条`;
     const idx = hits[0]!;
     if (action === "replace") {
@@ -71,7 +73,11 @@ export function remember(action: string, text = "", old = ""): string {
 }
 
 export function searchSessions(query: string): string {
-  const words = query.trim().split(/\s+/).filter(Boolean).map((w) => w.toLowerCase());
+  const words = query
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w.toLowerCase());
   if (words.length === 0) return "Error: query 不能为空";
   const sessionDir = getSessionDir();
   if (!fs.existsSync(sessionDir)) return "没有找到相关的历史对话。";
@@ -88,8 +94,11 @@ export function searchSessions(query: string): string {
   const hits: string[] = [];
   for (const f of files) {
     let messages: ChatMessage[];
-    try { messages = JSON.parse(fs.readFileSync(f.full, "utf8")) as ChatMessage[]; }
-    catch { continue; }
+    try {
+      messages = JSON.parse(fs.readFileSync(f.full, "utf8")) as ChatMessage[];
+    } catch {
+      continue;
+    }
     for (const m of messages) {
       if (m.role !== "user" && m.role !== "assistant") continue;
       const text = m.content;
@@ -118,7 +127,12 @@ registerTool(
     },
     required: ["action"],
   },
-  (args) => remember(String(args.action ?? ""), args.text !== undefined ? String(args.text) : "", args.old !== undefined ? String(args.old) : ""),
+  (args) =>
+    remember(
+      String(args.action ?? ""),
+      args.text !== undefined ? String(args.text) : "",
+      args.old !== undefined ? String(args.old) : "",
+    ),
 );
 
 registerTool(

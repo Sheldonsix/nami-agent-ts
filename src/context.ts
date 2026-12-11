@@ -31,7 +31,10 @@ export function truncateToolResult(text: string, limit = MAX_TOOL_CHARS): string
   return `${text.slice(0, half)}\n...[中间省略 ${text.length - limit} 字符]...\n${text.slice(-half)}`;
 }
 
-export function clearOldToolResults(messages: ChatMessage[], keep = KEEP_RECENT_TOOL_RESULTS): void {
+export function clearOldToolResults(
+  messages: ChatMessage[],
+  keep = KEEP_RECENT_TOOL_RESULTS,
+): void {
   const toolIdx: number[] = [];
   for (let i = 0; i < messages.length; i++) {
     const m = messages[i];
@@ -65,7 +68,9 @@ export function renderForSummary(msgs: ChatMessage[]): string {
   const lines: string[] = [];
   for (const m of msgs) {
     if (m.role === "assistant" && m.tool_calls && m.tool_calls.length > 0) {
-      const calls = m.tool_calls.map((c) => `${c.function.name}(${c.function.arguments})`).join(", ");
+      const calls = m.tool_calls
+        .map((c) => `${c.function.name}(${c.function.arguments})`)
+        .join(", ");
       if (m.content) lines.push(`[assistant] ${m.content}`);
       lines.push(`[assistant 调用工具] ${calls}`);
     } else {
@@ -75,7 +80,11 @@ export function renderForSummary(msgs: ChatMessage[]): string {
   return lines.join("\n");
 }
 
-export async function compact(client: LLMClient, model: string, messages: ChatMessage[]): Promise<ChatMessage[]> {
+export async function compact(
+  client: LLMClient,
+  model: string,
+  messages: ChatMessage[],
+): Promise<ChatMessage[]> {
   const parts = splitForCompact(messages);
   if (parts === null) return messages;
   const [old, recent] = parts;

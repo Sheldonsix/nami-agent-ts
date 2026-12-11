@@ -1,22 +1,25 @@
 {
-    "name":  "nami-agent-ts",
-    "version":  "0.1.0",
-    "description":  "TypeScript refactoring of NamiAgent lesson-11",
-    "type":  "module",
-    "scripts":  {
-                    "dev":  "tsx src/agent.ts",
-                    "bot":  "tsx src/bot.ts",
-                    "mcp:demo":  "tsx src/demo_mcp_server.ts",
-                    "build":  "tsc",
-                    "typecheck":  "tsc --noEmit",
-                    "test":  "tsc \u0026\u0026 node --import tsx --test \"tests/*.test.ts\""
-                },
-    "dependencies":  {
-                         "openai":  "^4.77.0"
-                     },
-    "devDependencies":  {
-                            "@types/node":  "^22.10.0",
-                            "tsx":  "^4.19.2",
-                            "typescript":  "^5.7.2"
-                        }
+  "name": "nami-agent-ts",
+  "version": "0.1.0",
+  "description": "TypeScript refactoring of NamiAgent lesson-11",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/agent.ts",
+    "bot": "tsx src/bot.ts",
+    "mcp:demo": "tsx src/demo_mcp_server.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc \u0026\u0026 node --import tsx --test \"tests/*.test.ts\"",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\""
+  },
+  "dependencies": {
+    "openai": "^4.77.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "prettier": "^3.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
 }

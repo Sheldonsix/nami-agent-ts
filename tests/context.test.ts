@@ -15,7 +15,17 @@ function checkPairing(messages: ChatMessage[]) {
 function fakeTurn(i: number): ChatMessage[] {
   return [
     { role: "user", content: `任务 ${i}` },
-    { role: "assistant", content: null, tool_calls: [{ id: `c${i}`, type: "function", function: { name: "read_file", arguments: '{"path":"a"}' } }] },
+    {
+      role: "assistant",
+      content: null,
+      tool_calls: [
+        {
+          id: `c${i}`,
+          type: "function",
+          function: { name: "read_file", arguments: '{"path":"a"}' },
+        },
+      ],
+    },
     { role: "tool", tool_call_id: `c${i}`, content: "x".repeat(100) },
     { role: "assistant", content: `完成 ${i}` },
   ];
@@ -49,7 +59,10 @@ describe("context", () => {
     assert.equal(context.splitForCompact(msgs.slice(0, 5), 2), null);
   });
   it("session roundtrip", () => {
-    const msgs: ChatMessage[] = [{ role: "system", content: "s" }, { role: "user", content: "你好" }];
+    const msgs: ChatMessage[] = [
+      { role: "system", content: "s" },
+      { role: "user", content: "你好" },
+    ];
     context.saveSession("t", msgs);
     assert.deepEqual(context.loadSession("t"), msgs);
     assert.equal(context.loadSession("不存在"), null);

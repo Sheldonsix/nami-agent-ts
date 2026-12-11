@@ -27,7 +27,13 @@ describe("planning", () => {
       "完成",
     ]);
     const asked: string[] = [];
-    const s = new agent.Session("p1", { ask: (n) => { asked.push(n); return ["y", ""]; }, persist: false });
+    const s = new agent.Session("p1", {
+      ask: (n) => {
+        asked.push(n);
+        return ["y", ""];
+      },
+      persist: false,
+    });
     await agent.run(s, planning.enterPlanMode(s, "建个文件"), c, { log: () => {} });
     const tools = s.messages.filter((m) => m.role === "tool").map((m) => m.content ?? "");
     assert.ok(tools[0]!.startsWith("[权限拒绝] 当前是计划模式"));
@@ -45,20 +51,35 @@ describe("planning", () => {
     assert.equal(s.perms.mode, "plan");
   });
   it("update_plan keeps only latest", async () => {
-    const steps1 = [{ step: "读代码", status: "in_progress" }, { step: "改代码", status: "pending" }];
-    const steps2 = [{ step: "读代码", status: "completed" }, { step: "改代码", status: "in_progress" }];
-    const c = new FakeClient([[toolCall("c1", "update_plan", { steps: steps1 })], [toolCall("c2", "update_plan", { steps: steps2 })], "ok"]);
+    const steps1 = [
+      { step: "读代码", status: "in_progress" },
+      { step: "改代码", status: "pending" },
+    ];
+    const steps2 = [
+      { step: "读代码", status: "completed" },
+      { step: "改代码", status: "in_progress" },
+    ];
+    const c = new FakeClient([
+      [toolCall("c1", "update_plan", { steps: steps1 })],
+      [toolCall("c2", "update_plan", { steps: steps2 })],
+      "ok",
+    ]);
     const s = new agent.Session("p3", { persist: false });
     await agent.run(s, "做事", c, { log: () => {} });
     const tools = s.messages.filter((m) => m.role === "tool").map((m) => m.content ?? "");
     assert.equal(tools[0], planning.OLD_PLAN);
-    assert.ok(tools[1]!.startsWith("[plan] 当前计划（1/2 完成）") && tools[1]!.includes("[→] 改代码"));
+    assert.ok(
+      tools[1]!.startsWith("[plan] 当前计划（1/2 完成）") && tools[1]!.includes("[→] 改代码"),
+    );
     assert.deepEqual(s.plan, steps2);
   });
   it("validates update_plan input", () => {
     const s = new agent.Session("p4", { persist: false });
     agent.CURRENT.run({ session: s, client: new FakeClient([]), model: "m", log: () => {} }, () => {
-      const two = [{ step: "a", status: "in_progress" }, { step: "b", status: "in_progress" }];
+      const two = [
+        { step: "a", status: "in_progress" },
+        { step: "b", status: "in_progress" },
+      ];
       assert.ok(planning.updatePlan(two).startsWith("Error"));
       assert.ok(planning.updatePlan([{ step: "a", status: "done" }]).startsWith("Error"));
     });

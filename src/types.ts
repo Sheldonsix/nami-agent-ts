@@ -50,10 +50,7 @@ export interface LLMClient {
 
 export type AskAnswer = "y" | "n" | "a";
 export type AskResult = [AskAnswer, string];
-export type AskFn = (
-  name: string,
-  args: Record<string, unknown>,
-) => AskResult | Promise<AskResult>;
+export type AskFn = (name: string, args: Record<string, unknown>) => AskResult | Promise<AskResult>;
 
 export type LogFn = (msg: string) => void;
 

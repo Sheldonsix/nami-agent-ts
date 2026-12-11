@@ -6,7 +6,9 @@ import { getStateDir } from "./context.js";
 import { registerTool } from "./tools.js";
 import type { AskFn, ScheduledTask, TaskKind } from "./types.js";
 
-export function getTasksFile(): string { return path.join(getStateDir(), "tasks.json"); }
+export function getTasksFile(): string {
+  return path.join(getStateDir(), "tasks.json");
+}
 export const MIN_INTERVAL_MS = 5 * 60 * 1000;
 export const MAX_TASKS = 20;
 export const PREAUTHORIZABLE = new Set<string>(["fetch_url", "write_file"]);
@@ -49,7 +51,9 @@ export class Scheduler {
   constructor(filePath?: string, now: () => Date = () => new Date()) {
     this.filePath = filePath ?? getTasksFile();
     this.now = now;
-    this.tasks = fs.existsSync(this.filePath) ? (JSON.parse(fs.readFileSync(this.filePath, "utf8")) as ScheduledTask[]) : [];
+    this.tasks = fs.existsSync(this.filePath)
+      ? (JSON.parse(fs.readFileSync(this.filePath, "utf8")) as ScheduledTask[])
+      : [];
   }
 
   private save(): void {
@@ -59,7 +63,13 @@ export class Scheduler {
     fs.renameSync(tmp, this.filePath);
   }
 
-  add(spec: string, prompt: string, chatId: number, allow: Iterable<string> = [], kind: TaskKind = "task"): ScheduledTask {
+  add(
+    spec: string,
+    prompt: string,
+    chatId: number,
+    allow: Iterable<string> = [],
+    kind: TaskKind = "task",
+  ): ScheduledTask {
     if (this.tasks.length >= MAX_TASKS) throw new Error(`最多 ${MAX_TASKS} 个任务`);
     const allowArr = Array.from(new Set(allow));
     const bad = allowArr.filter((a) => !PREAUTHORIZABLE.has(a)).sort();
@@ -80,7 +90,9 @@ export class Scheduler {
 
   remove(taskId: string, chatId: number | null = null): boolean {
     const before = this.tasks.length;
-    this.tasks = this.tasks.filter((t) => !(t.id === taskId && (chatId === null || t.chat_id === chatId)));
+    this.tasks = this.tasks.filter(
+      (t) => !(t.id === taskId && (chatId === null || t.chat_id === chatId)),
+    );
     this.save();
     return this.tasks.length < before;
   }
@@ -97,12 +109,18 @@ export class Scheduler {
 }
 
 let schedInstance: Scheduler | null = null;
-export function getScheduler(): Scheduler { if (schedInstance === null) schedInstance = new Scheduler(); return schedInstance; }
-export function setScheduler(s: Scheduler | null): void { schedInstance = s; }
+export function getScheduler(): Scheduler {
+  if (schedInstance === null) schedInstance = new Scheduler();
+  return schedInstance;
+}
+export function setScheduler(s: Scheduler | null): void {
+  schedInstance = s;
+}
 
 export function makeTaskAsk(task: Pick<ScheduledTask, "allow">): AskFn {
   const allowed = new Set(task.allow ?? []);
-  return (name: string) => allowed.has(name) ? ["y", ""] : ["n", "这是无人值守的定时任务，该操作没有被预授权"];
+  return (name: string) =>
+    allowed.has(name) ? ["y", ""] : ["n", "这是无人值守的定时任务，该操作没有被预授权"];
 }
 
 export const HEARTBEAT_PROMPT = `这是一次例行检查。按下面的要求检查；如果没有任何需要告诉用户的内容，只回复 ${HEARTBEAT_OK}，不要回复其他任何文字。\n要求：`;
@@ -114,13 +132,26 @@ export function taskInput(task: ScheduledTask): string {
 export function formatTasks(tasks: ScheduledTask[]): string {
   if (tasks.length === 0) return "当前没有定时任务。";
   return tasks
-    .map((t) => `${t.id}  ${t.spec}  下次 ${t.next_run}  ${t.kind === "heartbeat" ? "[心跳] " : ""}${t.prompt.slice(0, 40)}${t.allow.length > 0 ? `  预授权：${t.allow.join(",")}` : ""}`)
+    .map(
+      (t) =>
+        `${t.id}  ${t.spec}  下次 ${t.next_run}  ${t.kind === "heartbeat" ? "[心跳] " : ""}${t.prompt.slice(0, 40)}${t.allow.length > 0 ? `  预授权：${t.allow.join(",")}` : ""}`,
+    )
     .join("\n");
 }
 
-export function scheduleTask(spec: string, prompt: string, kind: TaskKind = "task", allow = ""): string {
+export function scheduleTask(
+  spec: string,
+  prompt: string,
+  kind: TaskKind = "task",
+  allow = "",
+): string {
   if (CURRENT_CHAT.chatId === null) return "Error: 只能在消息渠道里创建定时任务";
-  const allowSet = new Set(allow.split(",").map((a) => a.trim()).filter(Boolean));
+  const allowSet = new Set(
+    allow
+      .split(",")
+      .map((a) => a.trim())
+      .filter(Boolean),
+  );
   try {
     const t = getScheduler().add(spec, prompt, CURRENT_CHAT.chatId, allowSet, kind);
     return `已创建任务 ${t.id}，下次执行：${t.next_run}`;
@@ -138,6 +169,33 @@ export function cancelTask(taskId: string): string {
   return ok ? `已取消 ${taskId}` : `Error: 没有找到任务 ${taskId}`;
 }
 
-registerTool("schedule_task", "创建一个定时任务，到时间后 Agent 会在无人值守的情况下执行 prompt，并把结果发给用户。spec 写法：every 30m / every 2h / daily 09:00。kind=heartbeat 表示例行检查，没有需要汇报的内容时不打扰用户。allow 是逗号分隔的预授权工具，只能从 fetch_url、write_file 中选，可以为空。", { type: "object", properties: { spec: { type: "string" }, prompt: { type: "string" }, kind: { type: "string", enum: ["task", "heartbeat"] }, allow: { type: "string" } }, required: ["spec", "prompt"] }, (args) => scheduleTask(String(args.spec ?? ""), String(args.prompt ?? ""), (args.kind as TaskKind) || "task", args.allow !== undefined ? String(args.allow) : ""));
-registerTool("list_tasks", "列出当前聊天的所有定时任务。", { type: "object", properties: {} }, () => listTasks());
-registerTool("cancel_task", "取消一个定时任务。", { type: "object", properties: { task_id: { type: "string" } }, required: ["task_id"] }, (args) => cancelTask(String(args.task_id ?? "")));
+registerTool(
+  "schedule_task",
+  "创建一个定时任务，到时间后 Agent 会在无人值守的情况下执行 prompt，并把结果发给用户。spec 写法：every 30m / every 2h / daily 09:00。kind=heartbeat 表示例行检查，没有需要汇报的内容时不打扰用户。allow 是逗号分隔的预授权工具，只能从 fetch_url、write_file 中选，可以为空。",
+  {
+    type: "object",
+    properties: {
+      spec: { type: "string" },
+      prompt: { type: "string" },
+      kind: { type: "string", enum: ["task", "heartbeat"] },
+      allow: { type: "string" },
+    },
+    required: ["spec", "prompt"],
+  },
+  (args) =>
+    scheduleTask(
+      String(args.spec ?? ""),
+      String(args.prompt ?? ""),
+      (args.kind as TaskKind) || "task",
+      args.allow !== undefined ? String(args.allow) : "",
+    ),
+);
+registerTool("list_tasks", "列出当前聊天的所有定时任务。", { type: "object", properties: {} }, () =>
+  listTasks(),
+);
+registerTool(
+  "cancel_task",
+  "取消一个定时任务。",
+  { type: "object", properties: { task_id: { type: "string" } }, required: ["task_id"] },
+  (args) => cancelTask(String(args.task_id ?? "")),
+);

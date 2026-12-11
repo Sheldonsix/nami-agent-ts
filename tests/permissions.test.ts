@@ -6,7 +6,10 @@ import type { AskAnswer } from "../src/types.js";
 
 function make(answer: AskAnswer) {
   const calls: string[] = [];
-  const pm = new PermissionManager((name) => { calls.push(name); return [answer, ""]; });
+  const pm = new PermissionManager((name) => {
+    calls.push(name);
+    return [answer, ""];
+  });
   return { pm, calls };
 }
 
@@ -19,7 +22,10 @@ describe("permissions", () => {
   it("path escape denied even if user would allow", async () => {
     const { pm, calls } = make("y");
     assert.equal((await pm.check("read_file", { path: "../../etc/passwd" })).allowed, false);
-    assert.equal((await pm.check("write_file", { path: "/etc/hosts", content: "x" })).allowed, false);
+    assert.equal(
+      (await pm.check("write_file", { path: "/etc/hosts", content: "x" })).allowed,
+      false,
+    );
     assert.deepEqual(calls, []);
   });
   it("dangerous shell denied", async () => {

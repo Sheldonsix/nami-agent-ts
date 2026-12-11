@@ -7,7 +7,10 @@ import type { ToolSchema } from "./types.js";
 
 export const MAX_OUTPUT = 8000;
 export type ToolHandler = (args: Record<string, unknown>) => string | Promise<string>;
-export interface RegisteredTool { schema: ToolSchema; func: ToolHandler; }
+export interface RegisteredTool {
+  schema: ToolSchema;
+  func: ToolHandler;
+}
 export const TOOLS: Record<string, RegisteredTool> = {};
 
 export function registerTool(
@@ -54,27 +57,56 @@ export function writeFile(filePath: string, content: string): string {
 
 export function runShell(command: string, timeoutSec = 30): Promise<string> {
   return new Promise((resolve) => {
-    exec(command, { cwd: getWorkspace(), timeout: timeoutSec * 1000, maxBuffer: 10 * 1024 * 1024 }, (error, stdout, stderr) => {
-      if (error && (error as NodeJS.ErrnoException & { killed?: boolean }).killed) {
-        resolve(`[超时] 命令执行超过 ${timeoutSec} 秒，已终止。`);
-        return;
-      }
-      const code = error ? (typeof error.code === "number" ? error.code : 1) : 0;
-      resolve(`[exit ${code}]\n${stdout}${stderr}`);
-    });
+    exec(
+      command,
+      { cwd: getWorkspace(), timeout: timeoutSec * 1000, maxBuffer: 10 * 1024 * 1024 },
+      (error, stdout, stderr) => {
+        if (error && (error as NodeJS.ErrnoException & { killed?: boolean }).killed) {
+          resolve(`[超时] 命令执行超过 ${timeoutSec} 秒，已终止。`);
+          return;
+        }
+        const code = error ? (typeof error.code === "number" ? error.code : 1) : 0;
+        resolve(`[exit ${code}]\n${stdout}${stderr}`);
+      },
+    );
   });
 }
 
 export async function fetchUrl(url: string): Promise<string> {
-  const resp = await fetch(url, { headers: { "User-Agent": "nami-agent" }, signal: AbortSignal.timeout(15_000) });
+  const resp = await fetch(url, {
+    headers: { "User-Agent": "nami-agent" },
+    signal: AbortSignal.timeout(15_000),
+  });
   return await resp.text();
 }
 
-registerTool("list_dir", "列出工作区内某个目录下的文件和子目录。", stringParams({ path: "目录路径，工作区根目录写 ." }), (args) => listDir(String(args.path ?? ".")));
-registerTool("read_file", "读取一个文本文件的内容。", stringParams({ path: "文件路径" }), (args) => readFile(String(args.path ?? "")));
-registerTool("write_file", "把内容写入文件，已存在则覆盖。", stringParams({ path: "文件路径", content: "完整内容" }), (args) => writeFile(String(args.path ?? ""), String(args.content ?? "")));
-registerTool("run_shell", "在工作区执行一条 shell 命令。", stringParams({ command: "要执行的命令" }), (args) => runShell(String(args.command ?? "")));
-registerTool("fetch_url", "抓取网页文本，url 以 http/https 开头。", stringParams({ url: "完整的 URL" }), (args) => fetchUrl(String(args.url ?? "")));
+registerTool(
+  "list_dir",
+  "列出工作区内某个目录下的文件和子目录。",
+  stringParams({ path: "目录路径，工作区根目录写 ." }),
+  (args) => listDir(String(args.path ?? ".")),
+);
+registerTool("read_file", "读取一个文本文件的内容。", stringParams({ path: "文件路径" }), (args) =>
+  readFile(String(args.path ?? "")),
+);
+registerTool(
+  "write_file",
+  "把内容写入文件，已存在则覆盖。",
+  stringParams({ path: "文件路径", content: "完整内容" }),
+  (args) => writeFile(String(args.path ?? ""), String(args.content ?? "")),
+);
+registerTool(
+  "run_shell",
+  "在工作区执行一条 shell 命令。",
+  stringParams({ command: "要执行的命令" }),
+  (args) => runShell(String(args.command ?? "")),
+);
+registerTool(
+  "fetch_url",
+  "抓取网页文本，url 以 http/https 开头。",
+  stringParams({ url: "完整的 URL" }),
+  (args) => fetchUrl(String(args.url ?? "")),
+);
 
 export async function execute(name: string, args: Record<string, unknown>): Promise<string> {
   const entry = TOOLS[name];
@@ -86,6 +118,7 @@ export async function execute(name: string, args: Record<string, unknown>): Prom
     const err = e as Error;
     return `Error: ${err.name || "Error"}: ${err.message || String(e)}`;
   }
-  if (result.length > MAX_OUTPUT) result = result.slice(0, MAX_OUTPUT) + `\n...（已截断，共 ${result.length} 字符）`;
+  if (result.length > MAX_OUTPUT)
+    result = result.slice(0, MAX_OUTPUT) + `\n...（已截断，共 ${result.length} 字符）`;
   return result;
 }

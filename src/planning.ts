@@ -35,9 +35,11 @@ export function updatePlan(steps: unknown): string {
       !validStatuses.has(String((s as Record<string, unknown>).status)) ||
       !String((s as Record<string, unknown>).step || ""),
   );
-  if (bad) return `Error: 步骤格式不对：${JSON.stringify(bad)}，status 只能是 ${Object.keys(STATUS).join(", ")}`;
+  if (bad)
+    return `Error: 步骤格式不对：${JSON.stringify(bad)}，status 只能是 ${Object.keys(STATUS).join(", ")}`;
   const typed = steps as PlanStep[];
-  if (typed.filter((s) => s.status === "in_progress").length > 1) return "Error: 同一时间最多一个步骤是 in_progress";
+  if (typed.filter((s) => s.status === "in_progress").length > 1)
+    return "Error: 同一时间最多一个步骤是 in_progress";
   const session = getCurrentSession();
   session.plan = typed;
   for (const m of session.messages) {
@@ -69,7 +71,10 @@ registerTool(
         type: "array",
         items: {
           type: "object",
-          properties: { step: { type: "string" }, status: { type: "string", enum: Object.keys(STATUS) } },
+          properties: {
+            step: { type: "string" },
+            status: { type: "string", enum: Object.keys(STATUS) },
+          },
           required: ["step", "status"],
         },
       },
@@ -82,6 +87,12 @@ registerTool(
 registerTool(
   "submit_plan",
   "计划模式下使用：提交完整的执行计划给用户审批。批准后退出计划模式，可以开始修改。",
-  { type: "object", properties: { plan: { type: "string", description: "分步骤的完整计划，写清要改哪些文件、怎么验证" } }, required: ["plan"] },
+  {
+    type: "object",
+    properties: {
+      plan: { type: "string", description: "分步骤的完整计划，写清要改哪些文件、怎么验证" },
+    },
+    required: ["plan"],
+  },
   (args) => submitPlan(String(args.plan ?? "")),
 );

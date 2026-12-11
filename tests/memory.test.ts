@@ -10,7 +10,9 @@ import * as scheduler from "../src/scheduler.js";
 import * as subagent from "../src/subagent.js";
 
 describe("memory", () => {
-  beforeEach(() => { fs.rmSync(memory.getMemoryFile(), { force: true }); });
+  beforeEach(() => {
+    fs.rmSync(memory.getMemoryFile(), { force: true });
+  });
   it("supports add, replace, remove, and char limit", () => {
     assert.ok(memory.remember("add", "用户喜欢简短的回答").includes("已更新"));
     assert.ok(memory.remember("add", "项目用 pnpm，不用 npm").includes("已更新"));
@@ -30,11 +32,16 @@ describe("memory", () => {
     assert.ok(s.messages[0]!.content!.includes("回答用中文"));
     memory.remember("add", "新记的一条");
     assert.equal(s.messages[0]!.content!.includes("新记的一条"), false);
-    assert.ok(new agent.Session("m2", { persist: false }).messages[0]!.content!.includes("新记的一条"));
+    assert.ok(
+      new agent.Session("m2", { persist: false }).messages[0]!.content!.includes("新记的一条"),
+    );
   });
   it("remember needs confirmation", async () => {
     const seen: Array<[string, Record<string, unknown>]> = [];
-    const pm = new PermissionManager((n, a) => { seen.push([n, a]); return ["n", "不用记"]; });
+    const pm = new PermissionManager((n, a) => {
+      seen.push([n, a]);
+      return ["n", "不用记"];
+    });
     const d = await pm.check("remember", { action: "add", text: "用户住在上海" });
     assert.equal(d.allowed, false);
     assert.equal(seen[0]![0], "remember");
