@@ -1,5 +1,7 @@
 import "./setup.js";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import * as context from "../src/context.js";
 import type { ChatMessage } from "../src/types.js";
@@ -67,5 +69,29 @@ describe("context", () => {
     assert.deepEqual(context.loadSession("t"), msgs);
     assert.equal(context.loadSession("不存在"), null);
     assert.equal(context.getSessionDir().startsWith(process.env.NAMI_WORKSPACE!), false);
+  });
+  it("corrupt session is backed up and ignored", () => {
+    const dir = context.getSessionDir();
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "bad.json"), "{bad", "utf8");
+    assert.equal(context.loadSession("bad"), null);
+    assert.ok(fs.readdirSync(dir).some((f) => f.startsWith("bad.json.corrupt-")));
+  });
+  it("invalid message array is backed up as corrupt", () => {
+    const dir = context.getSessionDir();
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "bad-shape.json"), "[null]", "utf8");
+    assert.equal(context.loadSession("bad-shape"), null);
+    assert.ok(fs.readdirSync(dir).some((f) => f.startsWith("bad-shape.json.corrupt-")));
+  });
+  it("saveSession leaves no tmp file", () => {
+    context.saveSession("atomic", [{ role: "system", content: "s" }]);
+    assert.ok(!fs.readdirSync(context.getSessionDir()).some((f) => f.endsWith(".tmp")));
+  });
+  it("estimateTokens weighs non-ascii heavier", () => {
+    const ascii = context.estimateTokens([{ role: "user", content: "a".repeat(400) }]);
+    const cjk = context.estimateTokens([{ role: "user", content: "字".repeat(400) }]);
+    assert.ok(ascii < cjk);
+    assert.ok(cjk >= 400);
   });
 });

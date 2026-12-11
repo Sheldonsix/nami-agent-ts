@@ -108,11 +108,66 @@ export async function compact(
 export function saveSession(name: string, messages: ChatMessage[]): void {
   const dir = getSessionDir();
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify(messages, null, 2), "utf8");
+  const file = path.join(dir, `${name}.json`);
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(messages, null, 2), "utf8");
+    fs.renameSync(tmp, file);
+  } catch (e) {
+    try {
+      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+    } catch {
+      // ignore
+    }
+    throw e;
+  }
+}
+
+export function estimateTokens(messages: ChatMessage[]): number {
+  const text = JSON.stringify(messages);
+  let total = 0;
+  for (let i = 0; i < text.length; i++) total += text.charCodeAt(i) <= 0x7f ? 0.25 : 1;
+  return Math.ceil(total);
 }
 
 export function loadSession(name: string): ChatMessage[] | null {
   const file = path.join(getSessionDir(), `${name}.json`);
   if (!fs.existsSync(file)) return null;
-  return JSON.parse(fs.readFileSync(file, "utf8")) as ChatMessage[];
+  let raw: string;
+  try {
+    raw = fs.readFileSync(file, "utf8");
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.warn(`[警告] 无法读取会话文件 ${file}（${msg}），将开启新会话`);
+    return null;
+  }
+  try {
+    const data: unknown = JSON.parse(raw);
+    if (
+      !Array.isArray(data) ||
+      data.length === 0 ||
+      !data.every(
+        (m) => m !== null && typeof m === "object" && typeof (m as ChatMessage).role === "string",
+      )
+    ) {
+      throw new Error("会话内容格式无效");
+    }
+    return data as ChatMessage[];
+  } catch (e) {
+    const backup = `${file}.corrupt-${Date.now()}`;
+    let backedUp = false;
+    try {
+      fs.renameSync(file, backup);
+      backedUp = true;
+    } catch {
+      // ignore
+    }
+    const msg = e instanceof Error ? e.message : String(e);
+    console.warn(
+      backedUp
+        ? `[警告] 会话文件损坏（${msg}），已备份到 ${backup}，将开启新会话`
+        : `[警告] 会话文件损坏（${msg}），备份失败，将开启新会话`,
+    );
+    return null;
+  }
 }

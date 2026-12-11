@@ -6,6 +6,7 @@ import { getWorkspace, resolveInWorkspace } from "./permissions.js";
 import type { ToolSchema } from "./types.js";
 
 export const MAX_OUTPUT = 8000;
+export const MAX_READ_BYTES = 256 * 1024;
 export type ToolHandler = (args: Record<string, unknown>) => string | Promise<string>;
 export interface RegisteredTool {
   schema: ToolSchema;
@@ -43,7 +44,30 @@ export function listDir(dirPath = "."): string {
 export function readFile(filePath: string): string {
   const p = resolveInWorkspace(filePath);
   if (p === null) return "[错误] 路径在工作区之外";
-  return fs.readFileSync(p, "utf8");
+  const st = fs.statSync(p);
+  if (!st.isFile()) return `[错误] 不是普通文件：${filePath}`;
+  const n = Math.min(st.size, MAX_READ_BYTES);
+  const buf = Buffer.allocUnsafe(n);
+  let totalRead = 0;
+  const fd = fs.openSync(p, "r");
+  try {
+    while (totalRead < n) {
+      const read = fs.readSync(fd, buf, totalRead, n - totalRead, totalRead);
+      if (read === 0) break;
+      totalRead += read;
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+  const actual = buf.subarray(0, totalRead);
+  if (actual.subarray(0, 8192).includes(0)) {
+    return `[错误] ${filePath} 看起来是二进制文件（${st.size} 字节），不读取`;
+  }
+  const text = actual.toString("utf8");
+  if (st.size > MAX_READ_BYTES) {
+    return `[注意：文件共 ${st.size} 字节，只读取了前 ${MAX_READ_BYTES} 字节]\n${text}`;
+  }
+  return text;
 }
 
 export function writeFile(filePath: string, content: string): string {

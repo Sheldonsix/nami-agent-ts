@@ -7,6 +7,7 @@ import OpenAI from "openai";
 import {
   clearOldToolResults,
   compact,
+  estimateTokens,
   loadSession,
   saveSession,
   truncateToolResult,
@@ -31,8 +32,15 @@ import type {
 
 export const MODEL = process.env.MODEL || "deepseek-flash";
 export const MAX_STEPS = 20;
-export const SOFT_LIMIT = 16000;
-export const HARD_LIMIT = 24000;
+export function envInt(name: string, def: number, min = 1): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === "") return def;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= min ? n : def;
+}
+
+export const SOFT_LIMIT = envInt("NAMI_SOFT_LIMIT", 16000);
+export const HARD_LIMIT = envInt("NAMI_HARD_LIMIT", 24000);
 export const BASE_SYSTEM =
   "你是一个能使用工具的助手，在用户的工作区内完成任务。必要时调用工具，完成后用简洁的语言汇报结果。";
 
@@ -50,6 +58,8 @@ export function makeClient(): LLMClient {
   return new OpenAI({
     apiKey,
     baseURL: process.env.BASE_URL || "https://api.deepseek.com",
+    maxRetries: envInt("LLM_MAX_RETRIES", 3, 0),
+    timeout: envInt("LLM_TIMEOUT_MS", 120_000, 1),
   }) as unknown as LLMClient;
 }
 
@@ -85,6 +95,7 @@ export class Session {
     this.messages = saved ?? [{ role: "system", content: "" }];
     this.messages[0] = { role: "system", content: system ?? buildSystem() };
     this.perms = new PermissionManager(ask);
+    this.promptTokens = saved ? estimateTokens(this.messages) : 0;
   }
 
   schemas(): ToolSchema[] {
@@ -149,8 +160,10 @@ async function loop(
     if (session.promptTokens > HARD_LIMIT) {
       const compacted = await compact(client, model, messages);
       messages.splice(0, messages.length, ...compacted);
+      session.promptTokens = estimateTokens(messages);
     } else if (session.promptTokens > SOFT_LIMIT) {
       clearOldToolResults(messages);
+      session.promptTokens = estimateTokens(messages);
     }
     const resp = await client.chat.completions.create({
       model,
@@ -189,13 +202,30 @@ export async function main(): Promise<void> {
   });
   try {
     while (true) {
-      let q = (await rl.question("你> ")).trim();
+      let q: string;
+      try {
+        q = (await rl.question("你> ")).trim();
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === "ERR_USE_AFTER_CLOSE") break;
+        throw e;
+      }
       if (q === "exit" || q === "quit") break;
       if (!q) continue;
-      if (q.startsWith("/plan ")) q = planning.enterPlanMode(session, q.slice("/plan ".length));
-      const reply = await run(session, q, client);
-      console.log(`\n${reply}\n`);
-      session.save();
+      const backup = structuredClone(session.messages);
+      const backupTokens = session.promptTokens;
+      const backupMode = session.perms.mode;
+      try {
+        if (q.startsWith("/plan ")) q = planning.enterPlanMode(session, q.slice("/plan ".length));
+        const reply = await run(session, q, client);
+        console.log(`\n${reply}\n`);
+        session.save();
+      } catch (e) {
+        session.messages.splice(0, session.messages.length, ...backup);
+        session.promptTokens = backupTokens;
+        session.perms.mode = backupMode;
+        const msg = e instanceof Error ? `${e.name || "Error"}: ${e.message}` : String(e);
+        console.error(`\n[出错，本轮已撤销] ${msg}\n`);
+      }
     }
   } finally {
     rl.close();
@@ -207,4 +237,7 @@ if (
   process.argv[1] &&
   path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))
 )
-  void main();
+  main().catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  });

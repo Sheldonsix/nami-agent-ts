@@ -34,8 +34,17 @@ npm run build
 npm test
 
 # 启动命令行 Agent
-API_KEY=your_key BASE_URL=[https://api.deepseek.com](https://api.deepseek.com) npm run dev
+API_KEY=your_key BASE_URL=https://api.deepseek.com npm run dev
 
 # 启动 Telegram Bot
 API_KEY=your_key TG_BOT_TOKEN=your_token TG_ALLOWED_USERS=123456 npm run bot
 ```
+
+## 环境变量
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `NAMI_SOFT_LIMIT` | 16000 | 提示 token 超过此值时清理旧工具结果 |
+| `NAMI_HARD_LIMIT` | 24000 | 提示 token 超过此值时摘要压缩历史 |
+| `LLM_MAX_RETRIES` | 3 | 模型请求失败（429 / 5xx / 网络错误）时的重试次数 |
+| `LLM_TIMEOUT_MS` | 120000 | 单次模型请求超时（毫秒） |
